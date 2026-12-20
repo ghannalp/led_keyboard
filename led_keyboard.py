@@ -7,13 +7,12 @@ Target: Clevo/TUXEDO-driver laptops (tested on Monster Abra A7 V12.4) that expos
 Layers, highest priority first:
   notifications (Claude done/waiting, battery low, charger plugged)  -> blink patterns
   typing flash (color by typing speed / key / cycle / fixed)          -> flash + fade
-  bass pulses (sent by led_keyboard_bass.py over the socket)          -> brightness follows bass
   idle (Caps Lock orange > CPU temperature color > --hue), breathing after a pause
 
 Pure standard library. Needs root (reads /dev/input, writes /sys).
 Privacy: key codes are only turned into a color; nothing is stored or logged.
 Other programs talk to it through the datagram socket /run/led-keyboard.sock:
-  "bass 0.73"  "notify claude-done"  "notify claude-wait"
+  "notify claude-done"  "notify claude-wait"
 """
 import argparse
 import colorsys
@@ -41,6 +40,7 @@ PATTERNS = {
     "plugged": [(120, 0.7, 0.1)],             # one long green pulse
 }
 CAPS_HUE = 28
+KEY_CAPSLOCK = 58
 
 
 def read(path, default=None):
@@ -227,7 +227,6 @@ def main():
     p.add_argument("--no-caps", action="store_true", help="no orange tint while Caps Lock is on")
     p.add_argument("--no-temp", action="store_true", help="idle color does not follow CPU temperature")
     p.add_argument("--battery-low", type=int, default=15, help="blink red at or below this percent (0 = off)")
-    p.add_argument("--bass-hue", type=float, default=285, help="hue of bass pulses")
     p.add_argument("--fps", type=float, default=30, help="max backlight updates per second")
     p.add_argument("--external", action="store_true", help="also react to USB keyboards")
     p.add_argument("--bench", action="store_true", help="measure backlight write speed and exit")
@@ -269,7 +268,6 @@ def main():
     presses = []                # recent press times for speed
     type_hue = a.hue
     cycle_hue = 0.0
-    bass_level, bass_t = 0.0, -10.0
     notif = []                  # [(hue, t_on_end, t_off_end)]
     next_battery_blink = 0.0
     cur_hue = a.hue
@@ -291,12 +289,7 @@ def main():
                         msg = sock.recv(256).decode("ascii", "ignore").split()
                     except BlockingIOError:
                         break
-                    if len(msg) == 2 and msg[0] == "bass":
-                        try:
-                            bass_level, bass_t = max(0.0, min(1.0, float(msg[1]))), now
-                        except ValueError:
-                            pass
-                    elif len(msg) == 2 and msg[0] == "notify" and msg[1] in PATTERNS:
+                    if len(msg) == 2 and msg[0] == "notify" and msg[1] in PATTERNS:
                         enqueue(notif, msg[1], now)
                 continue
             try:
@@ -318,6 +311,9 @@ def main():
                         type_hue = cycle_hue
                     else:
                         type_hue = a.hue
+                    if code == KEY_CAPSLOCK and not a.no_caps:
+                        # Caps Lock press flashes orange at once, no color transition
+                        type_hue = cur_hue = CAPS_HUE
                     last_press = now
 
         # Sensors -> events
@@ -341,12 +337,6 @@ def main():
             ph = (idle_for - a.breathe_after) / a.breathe_period
             level = idle + (a.breathe_max / 100.0 - idle) * (0.5 - 0.5 * math.cos(2 * math.pi * ph))
         target_hue = base_hue
-
-        # Bass layer
-        bass_on = now - bass_t < 0.3 and bass_level > 0.03
-        if bass_on:
-            target_hue = a.bass_hue
-            level = max(level, 0.08 + 0.92 * bass_level)
 
         # Typing flash layer
         flashing = last_press is not None and idle_for < a.fade
@@ -373,7 +363,7 @@ def main():
 
         bl.color(hue_rgb(out_hue))
         bl.brightness(level * 255)
-        busy = bool(flashing or bass_on or notif or gap > 1.0)
+        busy = bool(flashing or notif or gap > 1.0)
 
 
 if __name__ == "__main__":
