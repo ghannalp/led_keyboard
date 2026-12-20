@@ -104,7 +104,7 @@ def main():
     p.add_argument("--hue", type=float, default=185, help="hue 0-360 for fixed mode")
     p.add_argument("--fade", type=float, default=0.9, help="fade-out seconds")
     p.add_argument("--idle", type=float, default=8, help="idle brightness percent (0 = off)")
-    p.add_argument("--fps", type=float, default=60, help="max backlight updates per second")
+    p.add_argument("--fps", type=float, default=30, help="max backlight updates per second")
     p.add_argument("--external", action="store_true", help="also react to USB keyboards")
     p.add_argument("--bench", action="store_true", help="measure backlight write speed and exit")
     a = p.parse_args()
