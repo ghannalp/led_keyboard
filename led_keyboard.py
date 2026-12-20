@@ -225,6 +225,7 @@ def main():
     p.add_argument("--breathe-after", type=float, default=8, help="start breathing after N idle seconds (0 = never)")
     p.add_argument("--breathe-max", type=float, default=35, help="breathing peak brightness percent")
     p.add_argument("--breathe-period", type=float, default=4, help="seconds per breath")
+    p.add_argument("--breathe-fps", type=float, default=8, help="breathing updates per second (each write costs ~10 ms CPU)")
     p.add_argument("--no-caps", action="store_true", help="no orange tint while Caps Lock is on")
     p.add_argument("--no-temp", action="store_true", help="idle color does not follow CPU temperature")
     p.add_argument("--battery-low", type=int, default=15, help="blink red at or below this percent (0 = off)")
@@ -280,7 +281,7 @@ def main():
         now = time.monotonic()
         idle_for = now - (last_press if last_press is not None else start)
         breathing = a.breathe_after > 0 and idle_for > a.breathe_after
-        timeout = frame if busy else (1 / 15.0 if breathing else 0.5)
+        timeout = frame if busy else (1 / a.breathe_fps if breathing else 0.5)
         ready, _, _ = select.select(fds + [sock], [], [], timeout)
         now = time.monotonic()
 
