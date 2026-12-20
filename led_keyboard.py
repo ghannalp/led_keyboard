@@ -41,6 +41,7 @@ PATTERNS = {
 }
 CAPS_HUE = 28
 KEY_CAPSLOCK = 58
+CAPS_OFF_HUE = 225  # blue flash when Caps Lock is switched off
 
 
 def read(path, default=None):
@@ -266,6 +267,7 @@ def main():
     start = time.monotonic()
     last_press = None           # time of last key press
     presses = []                # recent press times for speed
+    caps_flash = False          # current flash was started by Caps Lock
     type_hue = a.hue
     cycle_hue = 0.0
     notif = []                  # [(hue, t_on_end, t_off_end)]
@@ -311,9 +313,7 @@ def main():
                         type_hue = cycle_hue
                     else:
                         type_hue = a.hue
-                    if code == KEY_CAPSLOCK and not a.no_caps:
-                        # Caps Lock press flashes orange at once, no color transition
-                        type_hue = cur_hue = CAPS_HUE
+                    caps_flash = code == KEY_CAPSLOCK and not a.no_caps
                     last_press = now
 
         # Sensors -> events
@@ -344,6 +344,10 @@ def main():
             peak = 1.0 - idle_for / a.fade
             level = max(level, peak * peak * 0.4 + peak * 0.6)
             target_hue = type_hue
+            if caps_flash:
+                # Caps Lock press: orange if it turned on, blue if it turned off, no transition.
+                # The LED toggles a few ms after the key event, so its state is re-read every frame.
+                target_hue = cur_hue = CAPS_HUE if sensors.caps() else CAPS_OFF_HUE
 
         # Smooth color transition
         dt = now - last_tick
