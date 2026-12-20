@@ -1,0 +1,6 @@
+#!/bin/sh
+# Ask the led-keyboard daemon to play a blink pattern; silent no-op if it is not running.
+# Usage: led-keyboard-notify claude-done|claude-wait|battery-low|plugged
+exec python3 -I -c 'import socket,sys
+try: socket.socket(socket.AF_UNIX,socket.SOCK_DGRAM).sendto(("notify "+sys.argv[1]).encode(),"/run/led-keyboard.sock")
+except OSError: pass' "${1:-claude-done}" </dev/null
