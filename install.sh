@@ -36,5 +36,6 @@ WantedBy=multi-user.target
 EOF
 
 systemctl daemon-reload
-systemctl enable --now led-keyboard
+systemctl enable led-keyboard
+systemctl restart led-keyboard  # enable --now would keep an old version running
 systemctl --no-pager --lines=3 status led-keyboard || true
